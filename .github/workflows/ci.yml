@@ -21,6 +21,10 @@ jobs:
           python-version: "3.11"
       - name: Run unit and installer tests
         run: python -m unittest discover -s tests -v
+      - name: Verify demo regression gate and AST pre-filter
+        run: |
+          python examples/vulnerable-notes-app/run_benchmark.py
+          python scripts/prefilter.py examples/vulnerable-notes-app/patched --fail-on-findings
 
   lint-and-security:
     name: Lint & Security (Ubuntu)

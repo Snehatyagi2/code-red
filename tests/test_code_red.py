@@ -60,6 +60,37 @@ class TestSkillSpecs(unittest.TestCase):
         self.assertTrue(cfg["token_optimization"]["prefilter_with_local_scanners"])
         self.assertTrue(cfg["token_optimization"]["compact_handoff"])
 
+
+class TestPrefilter(unittest.TestCase):
+    """Test deterministic AST pre-filter and SHA-256 caching."""
+
+    def test_prefilter_detects_vulnerable_and_clears_patched_with_cache(self):
+        import json
+        import sys
+
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import prefilter  # noqa: E402
+
+        vuln_dir = REPO_ROOT / "examples" / "vulnerable-notes-app"
+        patched_dir = vuln_dir / "patched"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_file = pathlib.Path(tmp) / "cache.json"
+            res1 = prefilter.run_prefilter(patched_dir, cache_file)
+            self.assertEqual(res1["finding_count"], 0, json.dumps(res1))
+            self.assertEqual(res1["cache_hits"], 0)
+            self.assertGreater(res1["scanned_files"], 0)
+
+            # Second run on unchanged files must hit cache
+            res2 = prefilter.run_prefilter(patched_dir, cache_file)
+            self.assertEqual(res2["scanned_files"], 0)
+            self.assertEqual(res2["cache_hits"], res1["scanned_files"])
+
+        # Vulnerable app (notes_service.py) must catch all 3 planted issues
+        vuln_findings = prefilter.scan_file(vuln_dir / "notes_service.py", vuln_dir)
+        rule_ids = {f["rule_id"] for f in vuln_findings}
+        self.assertEqual(rule_ids, {"AST-SQLI", "AST-PATH-JOIN", "AST-WEAK-HASH"})
+
     def test_other_skills_have_frontmatter(self):
         for name in ["red-team-auditor", "security-fixer", "security-pipeline"]:
             text = (REPO_ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")

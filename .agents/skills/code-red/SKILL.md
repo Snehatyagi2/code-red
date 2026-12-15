@@ -28,7 +28,7 @@ description: >-
 1. Print the **target path**, **detected stack**, **Google Docs logging status** (`disabled` by default, or `enabled` if toggled on), and **execution plan**. **WAIT** for the user's explicit confirmation before making any edits or running mutating commands.
 2. Require a **clean git state** (or ask the user how to proceed if dirty). Create a new branch named `code-red/<date>` (e.g., `code-red/2026-12-15`). **Never** commit to `main` or `master`. **Never** push. **Never** deploy.
 3. Discover the project stack and test commands first. Remain stack-agnostic (works on vibe-coded apps, prototypes, and production repos alike). If no tests exist, say so clearly and propose a baseline; **never** invent test results.
-4. **Zero-Token Pre-Filter (Cost Saver):** Before invoking LLM audit turns, run free local scanners/tests (e.g., `bandit`, `semgrep`, `npm audit`, `pip-audit`, secret grep) and identify high-risk entrypoints (auth, DB queries, file I/O, API routes, configs, or `git diff` changed files). Save the baseline output to `.code-red/baseline.txt`.
+4. **Zero-Token Pre-Filter (Cost Saver):** Before invoking LLM audit turns, run free local scanners/tests (e.g., `python scripts/prefilter.py . --cache .code-red/cache.json --out .code-red/prefilter.json` if present, plus `bandit`, `semgrep`, `npm audit`, `pip-audit`, secret grep) and identify high-risk entrypoints (auth, DB queries, file I/O, API routes, configs, or `git diff` changed files). Save the baseline output to `.code-red/baseline.txt`.
 
 ---
 
