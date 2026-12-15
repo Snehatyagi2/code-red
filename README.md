@@ -4,6 +4,13 @@ A three-agent security workflow (`Red Team → Blue Team → Mediator`) for Goog
 
 Single-prompt AI security reviews often hallucinate unverified bugs or declare their own fixes "verified" without running tests. `code-red` separates offensive discovery, minimal patching, raw test verification, and independent judging—with a hard 3-round cap.
 
+### Key Benefits
+- **Evidence-cited findings:** Every reported vulnerability includes exact `file:line` pointers, code snippets, CWE/OWASP tags, and a plain-English explanation.
+- **Fail-before / pass-after proof:** Every fix includes a regression test proven to **fail** on the original vulnerable code and **pass** on the patched code.
+- **Independent Mediator loop:** Prevents agents from rubber-stamping their own fixes; enforces a 3-round cap and judges strictly from raw terminal output.
+- **Zero-token AST pre-filter:** Runs [scripts/prefilter.py](scripts/prefilter.py) locally with SHA-256 caching before spending LLM tokens.
+- **Safe by default:** Works on a dedicated `code-red/<date>` git branch and never commits to `main`, pushes, or runs live exploits against external hosts.
+
 ---
 
 ## 2. Demo (Sample Output)
@@ -70,6 +77,8 @@ User: "code red" ──► Preconditions (target, stack, plan, branch code-red/<
 ---
 
 ## 5. Benchmark Results
+
+See **[RESULTS.md](RESULTS.md)** for full multi-platform benchmark results on **OWASP NodeGoat** (`10/10` fixed in 1 round) and **OWASP Juice Shop** (`13/13` fixed in 2 rounds).
 
 Measured on [examples/vulnerable-notes-app/](examples/vulnerable-notes-app/) (3 planted vulnerabilities: SQLi `CWE-89`, Path Traversal `CWE-22`, Weak Hash `CWE-327`):
 
