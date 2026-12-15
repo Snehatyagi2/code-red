@@ -86,8 +86,9 @@ class _PythonAstScanner(ast.NodeVisitor):
             if isinstance(func.value, ast.Name) and func.value.id == "hashlib":
                 self._add("AST-WEAK-HASH", "Medium", "CWE-327", node.lineno, f"hashlib.{func.attr}() used")
 
-        # 3. Path join without containment guard
-        if isinstance(func, ast.Attribute) and func.attr == "join" and not self._has_path_guard:
+        # 3. Path join without containment guard (skip test helper fixtures)
+        is_test_file = pathlib.Path(self.rel_path).name.startswith("test_") or pathlib.Path(self.rel_path).name.endswith("_test.py")
+        if isinstance(func, ast.Attribute) and func.attr == "join" and not self._has_path_guard and not is_test_file:
             if isinstance(func.value, ast.Attribute) and func.value.attr == "path":
                 self._add(
                     "AST-PATH-JOIN",
