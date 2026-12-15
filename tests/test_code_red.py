@@ -1,0 +1,155 @@
+"""Automated test suite for code-red skills, workflow script, and installers."""
+
+import ast
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+class TestSkillSpecs(unittest.TestCase):
+    """Validate skill markdown files and workflow scripts."""
+
+    def test_code_red_skill_structure(self):
+        skill = (REPO_ROOT / ".agents" / "skills" / "code-red" / "SKILL.md").read_text(encoding="utf-8")
+        fm = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", skill, re.DOTALL)
+        self.assertIsNotNone(fm, "Missing YAML frontmatter")
+        self.assertIn("name: code-red", fm.group(1))
+        self.assertIn("description:", fm.group(1))
+
+        for section in [
+            "## A. Scope and Authorization",
+            "## B. Preconditions",
+            "## C. Red Team",
+            "## D. Blue Team",
+            "## E. Verification",
+            "## F. Re-Attack",
+            "## G. Mediator",
+            "## H. Guardrails",
+            "## I. Final Report",
+        ]:
+            self.assertIn(section, skill)
+
+        for marker in ["Red Team", "Blue Team", "Mediator", "Maximum 3 rounds", ".code-red/MEDIATOR_NOTES.md"]:
+            self.assertIn(marker, skill)
+
+    def test_other_skills_have_frontmatter(self):
+        for name in ["red-team-auditor", "security-fixer", "security-pipeline"]:
+            text = (REPO_ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+            fm = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.DOTALL)
+            self.assertIsNotNone(fm, f"Missing frontmatter in {name}")
+            self.assertIn(f"name: {name}", fm.group(1))
+
+    def test_security_audit_fix_python_ast(self):
+        script = (
+            REPO_ROOT / ".agents" / "skills" / "security-pipeline" / "scripts" / "security_audit_fix.py"
+        ).read_text(encoding="utf-8")
+        wrapped = "async def _workflow():\n" + "\n".join("    " + line for line in script.splitlines())
+        ast.parse(wrapped)
+
+
+class TestInstallers(unittest.TestCase):
+    """Test install.ps1 (Windows) and install.sh (POSIX/bash when available)."""
+
+    def _run_ps(self, *args: str) -> subprocess.CompletedProcess:
+        shell = shutil.which("pwsh") or shutil.which("powershell")
+        self.assertIsNotNone(shell, "PowerShell not found")
+        cmd = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(REPO_ROOT / "install.ps1"), *args]
+        return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+    def _run_sh(self, *args: str) -> subprocess.CompletedProcess:
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash, "bash not found")
+        cmd = [bash, str(REPO_ROOT / "install.sh"), *args]
+        return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+    @unittest.skipUnless(sys.platform.startswith("win") or shutil.which("pwsh"), "PowerShell required")
+    def test_powershell_dry_run_install_upgrade_uninstall(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = pathlib.Path(tmp) / "config"
+
+            # 1. Dry-run creates nothing
+            res = self._run_ps("-DryRun", "-ConfigRoot", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("[DRY-RUN]", res.stdout)
+            self.assertFalse(cfg.exists())
+
+            # 2. Clean install
+            res = self._run_ps("-ConfigRoot", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            gemini = cfg / "GEMINI.md"
+            skill = cfg / "skills" / "code-red" / "SKILL.md"
+            self.assertTrue(gemini.exists())
+            self.assertTrue(skill.exists())
+            self.assertIn("<!-- code-red:begin v1.1.0 -->", gemini.read_text(encoding="utf-8"))
+
+            # 3. Idempotent re-run
+            res = self._run_ps("-ConfigRoot", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(gemini.read_text(encoding="utf-8").count("<!-- code-red:begin"), 1)
+
+            # 4. Upgrade from v0.9.0 preserves custom user rules and backs up GEMINI.md
+            gemini.write_text(
+                "# Custom Rules\nAlways write tests.\n\n"
+                "<!-- code-red:begin v0.9.0 -->\nold content\n<!-- code-red:end v0.9.0 -->\n",
+                encoding="utf-8",
+            )
+            res = self._run_ps("-ConfigRoot", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            updated = gemini.read_text(encoding="utf-8")
+            self.assertIn("Always write tests.", updated)
+            self.assertIn("<!-- code-red:begin v1.1.0 -->", updated)
+            self.assertNotIn("old content", updated)
+            self.assertTrue(any(p.name.startswith("GEMINI.md.bak-") for p in cfg.iterdir()))
+
+            # 5. Uninstall removes skill and code-red block, keeps custom user rules
+            res = self._run_ps("-Uninstall", "-ConfigRoot", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse((cfg / "skills" / "code-red").exists())
+            remaining = gemini.read_text(encoding="utf-8")
+            self.assertIn("Always write tests.", remaining)
+            self.assertNotIn("code-red:begin", remaining)
+
+    @unittest.skipUnless(not sys.platform.startswith("win") and shutil.which("bash"), "POSIX bash required")
+    def test_bash_dry_run_install_upgrade_uninstall(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = pathlib.Path(tmp) / "config"
+
+            res = self._run_sh("--dry-run", "--config-root", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("[DRY-RUN]", res.stdout)
+            self.assertFalse(cfg.exists())
+
+            res = self._run_sh("--config-root", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            gemini = cfg / "GEMINI.md"
+            skill = cfg / "skills" / "code-red" / "SKILL.md"
+            self.assertTrue(gemini.exists())
+            self.assertTrue(skill.exists())
+
+            gemini.write_text(
+                "# Custom Rules\nAlways write tests.\n\n"
+                "<!-- code-red:begin v0.9.0 -->\nold content\n<!-- code-red:end v0.9.0 -->\n",
+                encoding="utf-8",
+            )
+            res = self._run_sh("--config-root", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            updated = gemini.read_text(encoding="utf-8")
+            self.assertIn("Always write tests.", updated)
+            self.assertIn("<!-- code-red:begin v1.1.0 -->", updated)
+            self.assertNotIn("old content", updated)
+
+            res = self._run_sh("--uninstall", "--config-root", str(cfg))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse((cfg / "skills" / "code-red").exists())
+            self.assertIn("Always write tests.", gemini.read_text(encoding="utf-8"))
+            self.assertNotIn("code-red:begin", gemini.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
