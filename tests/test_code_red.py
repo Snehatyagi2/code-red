@@ -45,6 +45,8 @@ class TestSkillSpecs(unittest.TestCase):
             "Optional Google Docs Integration",
             "Hacker Attack Log",
             "Security Expert Defense Log",
+            "Zero-Token Pre-Filter",
+            "Token-Minimized",
         ]:
             self.assertIn(marker, skill)
 
@@ -55,6 +57,8 @@ class TestSkillSpecs(unittest.TestCase):
         self.assertFalse(cfg["google_docs"]["enabled"])
         self.assertTrue(cfg["beginner_explanations"])
         self.assertEqual(cfg["max_rounds"], 3)
+        self.assertTrue(cfg["token_optimization"]["prefilter_with_local_scanners"])
+        self.assertTrue(cfg["token_optimization"]["compact_handoff"])
 
     def test_other_skills_have_frontmatter(self):
         for name in ["red-team-auditor", "security-fixer", "security-pipeline"]:

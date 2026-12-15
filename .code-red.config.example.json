@@ -5,5 +5,11 @@
     "security_expert_doc_id": ""
   },
   "max_rounds": 3,
-  "beginner_explanations": true
+  "beginner_explanations": true,
+  "token_optimization": {
+    "prefilter_with_local_scanners": true,
+    "scope": "high_risk_and_changed",
+    "min_severity_to_fix": "medium",
+    "compact_handoff": true
+  }
 }

@@ -10,7 +10,7 @@ description: >-
 
 # Code Red — Three-Agent Security Workflow
 
-- **Version:** 1.2.0
+- **Version:** 1.3.0
 - **Last Updated:** 2026-12-15
 
 ---
@@ -28,7 +28,7 @@ description: >-
 1. Print the **target path**, **detected stack**, **Google Docs logging status** (`disabled` by default, or `enabled` if toggled on), and **execution plan**. **WAIT** for the user's explicit confirmation before making any edits or running mutating commands.
 2. Require a **clean git state** (or ask the user how to proceed if dirty). Create a new branch named `code-red/<date>` (e.g., `code-red/2026-12-15`). **Never** commit to `main` or `master`. **Never** push. **Never** deploy.
 3. Discover the project stack and test commands first. Remain stack-agnostic (works on vibe-coded apps, prototypes, and production repos alike). If no tests exist, say so clearly and propose a baseline; **never** invent test results.
-4. Run existing tests and available scanners **once BEFORE any change** and save the raw output as `.code-red/baseline.txt`.
+4. **Zero-Token Pre-Filter (Cost Saver):** Before invoking LLM audit turns, run free local scanners/tests (e.g., `bandit`, `semgrep`, `npm audit`, `pip-audit`, secret grep) and identify high-risk entrypoints (auth, DB queries, file I/O, API routes, configs, or `git diff` changed files). Save the baseline output to `.code-red/baseline.txt`.
 
 ---
 
@@ -93,7 +93,9 @@ description: >-
 
 - **Inputs:** `.code-red/FINDINGS.md`, `.code-red/FIXES.md`, and the raw `.code-red/verify-<round>.txt` output (plus optional Google Docs when enabled).
 - **Judging Rule:** Judge strictly from **raw verification output** and code diffs, **not** from either team's self-report.
-- **Synthesis & Relay:**
+- **Synthesis & Relay (Token-Minimized):**
+  - Pass **only** compact finding IDs, `file:line` pointers, and raw error/test snippets—never full files or full chat history—between rounds.
+  - Skip `Low`/informational findings when `min_severity_to_fix` is set (default `medium` for beginners) so tokens focus on real risks.
   - After Red Team audits: synthesize findings and relay prioritized attack paths to Blue Team.
   - After Blue Team fixes & Verification runs: relay fix summaries and raw test results back to Red Team for re-attack.
 - **Output:** Write `.code-red/MEDIATOR_NOTES.md` with actionable improvement notes addressed **separately** to:
