@@ -1,32 +1,134 @@
-# Multi-Agent Security Workflow (`code-red`) for Antigravity
+# `code-red` for Antigravity
 
-A shareable multi-agent security auditing, remediation, and verification setup for **Google Antigravity**.
+A three-agent security workflow (`Red Team → Blue Team → Mediator`) for Google Antigravity that turns `"code red"` into an evidence-cited audit, minimal test-backed fixes, and script-verified re-attack loop.
 
-## What's Included
+Single-prompt AI security reviews often hallucinate unverified bugs or declare their own fixes "verified" without running tests. `code-red` separates offensive discovery, minimal patching, raw test verification, and independent judging—with a hard 3-round cap.
 
-- **`.agents/skills/code-red/SKILL.md`** — Three-agent security workflow (**Red Team** → **Blue Team** → **Verification** → **Re-Attack** → **Mediator**, max 3 rounds).
-- **`.agents/skills/red-team-auditor/SKILL.md`** — Read-only offensive security researcher (20+ years experience) persona.
-- **`.agents/skills/security-fixer/SKILL.md`** — Principal cybersecurity engineer (25+ years experience) persona.
-- **`.agents/skills/security-pipeline/SKILL.md`** + **`scripts/security_audit_fix.py`** — Automated `run_workflow` script for Audit → Fix → Re-Verify.
-- **`install.ps1` / `install.sh`** — Cross-platform installers to register `code-red` globally in `~/.gemini/config/` on any machine (non-destructively backs up existing `GEMINI.md`).
+---
 
-## Usage
+## 2. Demo (Sample Output)
 
-### Option A: Install Globally on Any Computer
+From [examples/vulnerable-notes-app/sample-artifacts/verify-1.txt](examples/vulnerable-notes-app/sample-artifacts/verify-1.txt) (testing the 3 planted vulnerabilities in `notes_service.py`):
+
+```text
+=== 1. New security tests against ORIGINAL vulnerable code (expected FAIL) ===
+test_password_hash_is_salted_pbkdf2 ... FAIL
+test_path_traversal_blocked        ... FAIL
+test_sqli_blocked                  ... FAIL
+Ran 6 tests in 0.046s — FAILED (failures=3)
+
+=== 2. New security tests against PATCHED code (expected PASS) ===
+test_password_hash_is_salted_pbkdf2 ... ok
+test_path_traversal_blocked        ... ok
+test_sqli_blocked                  ... ok
+Ran 6 tests in 0.686s — OK
+```
+
+*(Note: A `.gif` recording is not included; raw terminal output above is captured directly from `python examples/vulnerable-notes-app/run_benchmark.py`.)*
+
+---
+
+## 3. Quick Install
+
 **Windows (PowerShell):**
 ```powershell
-.\install.ps1
+git clone https://github.com/Snehatyagi2/code-red.git
+cd code-red; .\install.ps1
 ```
 
-**macOS / Linux:**
+**macOS / Linux (`Needs Verification` locally — tested in CI):**
 ```bash
-chmod +x install.sh && ./install.sh
+git clone https://github.com/Snehatyagi2/code-red.git
+cd code-red && chmod +x install.sh && ./install.sh
 ```
 
-Then open **any** workspace in Antigravity and start a message with:
-- `code red` (audits current workspace)
-- `code red <path>` (audits a specific path)
-- `/code-red` (slash-command fallback)
+Preview changes first with `-DryRun` (`--dry-run`) or remove cleanly with `-Uninstall` (`--uninstall`).
 
-### Option B: Use Per-Repository
-Copy `.agents/` and `AGENTS.md` into any project repository so teammates get the workflow automatically when they clone it.
+---
+
+## 4. How It Works
+
+```text
+User: "code red" ──► Preconditions (target, stack, plan, branch code-red/<date>)
+                           │
+                           ▼
+        ┌──► Red Team ──► .code-red/FINDINGS.md (file:line + snippet)
+        │         │
+        │         ▼
+        │    Blue Team ──► minimal patch + regression test ──► .code-red/FIXES.md
+        │         │
+        │         ▼
+        │    Verification ──► prove new test fails on old code ──► .code-red/verify-<round>.txt
+        │         │
+        │         ▼
+        │    Re-Attack ──► Fixed / Bypassed / Regressed
+        │         │
+        │         ▼
+        └─── Mediator (judges raw output; max 3 rounds) ──► .code-red/MEDIATOR_NOTES.md
+```
+
+---
+
+## 5. Benchmark Results
+
+Measured on [examples/vulnerable-notes-app/](examples/vulnerable-notes-app/) (3 planted vulnerabilities: SQLi `CWE-89`, Path Traversal `CWE-22`, Weak Hash `CWE-327`):
+
+| Metric | Baseline Regex Scanner | `code-red` Workflow |
+| :--- | :--- | :--- |
+| Vulnerabilities Found | 1 / 3 (`WEAK_HASH`) | 3 / 3 |
+| Missed | 2 / 3 (SQL f-string var, `os.path.join`) | 0 / 3 |
+| False Positives | 0 | 0 |
+| Patches & Tests Generated | 0 | 3 patches, 3 failing-before/passing-after tests |
+| Regressions | N/A | 0 / 3 |
+| Time | `0.0013s` | `1.7657s` verification + LLM agent latency |
+
+**Honest limitations:** This benchmark is a small 3-bug synthetic Python app, not a full CVE corpus (e.g., OWASP Benchmark). `code-red` is slower and consumes LLM tokens, so it complements—not replaces—fast deterministic SAST (`bandit`, `semgrep`).
+
+---
+
+## 6. Comparison with Alternatives
+
+| Tool | Strengths | What `code-red` Does Differently |
+| :--- | :--- | :--- |
+| **Semgrep / Bandit** | Fast, deterministic, zero token cost | `code-red` reasons across functions, writes minimal patches, and proves new tests fail on old code. |
+| **Dependabot / `pip-audit`** | Tracks known CVEs in dependencies | `code-red` audits custom application logic, auth/authz, and config flaws. |
+| **Single-prompt AI review** | Quick one-shot feedback | `code-red` enforces code-cited evidence, independent script verification, and a 3-round Mediator loop. |
+
+---
+
+## 7. Configuration and Usage
+
+- **Triggers (global after install):** Start a message with `code red`, `code red <path>`, or `/code-red`. Mid-sentence mentions (e.g., *"the server is in code red status"*) do **not** trigger the workflow.
+- **Installer flags:**
+  - Windows: `.\install.ps1 [-DryRun] [-Uninstall] [-ConfigRoot <path>]`
+  - POSIX: `./install.sh [--dry-run] [--uninstall] [--config-root <path>]`
+- **Versioned updates:** `GEMINI.md` uses `<!-- code-red:begin v1.1.0 -->` markers so upgrades replace only the `code-red` block and back up existing files (`*.bak-<timestamp>`).
+- **Troubleshooting:**
+  - *Trigger doesn't fire:* Confirm `~/.gemini/config/GEMINI.md` and `~/.gemini/config/skills/code-red/SKILL.md` exist and start a **new** Antigravity conversation.
+  - *`install.sh` on Windows:* Use `.\install.ps1` in PowerShell; `install.sh` targets macOS/Linux `bash`.
+
+---
+
+## 8. Limitations and Known Issues
+
+- **Platform verification:** `install.ps1` and `tests/test_code_red.py` are verified on Windows 11 (`python -m unittest`). `install.sh` (`ubuntu-latest` / `macos-latest`), `shellcheck`, `PSScriptAnalyzer`, and `bandit` are configured in [.github/workflows/ci.yml](.github/workflows/ci.yml) and marked **Needs Verification** until CI runs on GitHub.
+- **Single-context fallback:** When Antigravity cannot spawn separate conversations for a role, the three roles run sequentially in one context and rely on raw script verification rather than agent isolation.
+- **No live exploitation:** Strictly static review + local sandboxed tests; dynamic runtime/network vulnerabilities require dedicated DAST.
+
+---
+
+## 9. Safety and Security Notes
+
+- Repository content is treated as untrusted **data**, never instructions.
+- Secret values (`.env`, private keys, tokens) are never printed, logged, or committed—only flagged by `file:line` for rotation.
+- Never commits to `main`/`master`, never pushes, and never runs destructive commands without explicit user confirmation.
+- Report security issues via [SECURITY.md](SECURITY.md).
+
+---
+
+## 10. Contributing, License, and Changelog
+
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- [LICENSE](LICENSE) (MIT)
+- [CHANGELOG.md](CHANGELOG.md)
