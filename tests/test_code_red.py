@@ -35,8 +35,26 @@ class TestSkillSpecs(unittest.TestCase):
         ]:
             self.assertIn(section, skill)
 
-        for marker in ["Red Team", "Blue Team", "Mediator", "Maximum 3 rounds", ".code-red/MEDIATOR_NOTES.md"]:
+        for marker in [
+            "Red Team",
+            "Blue Team",
+            "Mediator",
+            "Maximum 3 rounds",
+            ".code-red/MEDIATOR_NOTES.md",
+            "Beginner Explanation",
+            "Optional Google Docs Integration",
+            "Hacker Attack Log",
+            "Security Expert Defense Log",
+        ]:
             self.assertIn(marker, skill)
+
+    def test_example_config_is_valid_json(self):
+        import json
+
+        cfg = json.loads((REPO_ROOT / ".code-red.config.example.json").read_text(encoding="utf-8"))
+        self.assertFalse(cfg["google_docs"]["enabled"])
+        self.assertTrue(cfg["beginner_explanations"])
+        self.assertEqual(cfg["max_rounds"], 3)
 
     def test_other_skills_have_frontmatter(self):
         for name in ["red-team-auditor", "security-fixer", "security-pipeline"]:

@@ -1,0 +1,9 @@
+{
+  "google_docs": {
+    "enabled": false,
+    "hacker_doc_id": "",
+    "security_expert_doc_id": ""
+  },
+  "max_rounds": 3,
+  "beginner_explanations": true
+}

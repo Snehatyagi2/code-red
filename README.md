@@ -98,7 +98,9 @@ Measured on [examples/vulnerable-notes-app/](examples/vulnerable-notes-app/) (3 
 
 ## 7. Configuration and Usage
 
-- **Triggers (global after install):** Start a message with `code red`, `code red <path>`, or `/code-red`. Mid-sentence mentions (e.g., *"the server is in code red status"*) do **not** trigger the workflow.
+- **Triggers (global after install):** Start a message with `code red`, `code red <path>`, `code red --gdocs`, or `/code-red`. Mid-sentence mentions (e.g., *"the server is in code red status"*) do **not** trigger the workflow.
+- **Beginner-friendly by default:** Every finding and fix includes a plain-English explanation of *why* the code was vulnerable and *how* the fix prevents it.
+- **Optional Google Docs dual-logging (off by default):** Copy [.code-red.config.example.json](.code-red.config.example.json) to `.code-red/config.json` and set `"enabled": true` (or say `code red --gdocs`) to maintain simultaneous **Hacker Attack Log** and **Security Expert Defense Log** Google Docs via the `gdocs` plugin. If `gdocs` is unavailable, `code-red` falls back to local `.code-red/` Markdown files.
 - **Installer flags:**
   - Windows: `.\install.ps1 [-DryRun] [-Uninstall] [-ConfigRoot <path>]`
   - POSIX: `./install.sh [--dry-run] [--uninstall] [--config-root <path>]`
