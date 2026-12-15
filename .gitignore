@@ -1,0 +1,4 @@
+.code-red/
+.env
+__pycache__/
+*.pyc
