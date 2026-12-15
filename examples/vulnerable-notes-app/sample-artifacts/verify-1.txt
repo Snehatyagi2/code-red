@@ -1,0 +1,64 @@
+=== 1. New security tests against ORIGINAL vulnerable code (expected FAIL) ===
+test_hash_password_returns_string (test_notes_service.TestNotesService.test_hash_password_returns_string) ... ok
+test_password_hash_is_salted_pbkdf2 (test_notes_service.TestNotesService.test_password_hash_is_salted_pbkdf2) ... FAIL
+test_path_traversal_blocked (test_notes_service.TestNotesService.test_path_traversal_blocked) ... FAIL
+test_read_attachment (test_notes_service.TestNotesService.test_read_attachment) ... ok
+test_search_public_note (test_notes_service.TestNotesService.test_search_public_note) ... ok
+test_sqli_blocked (test_notes_service.TestNotesService.test_sqli_blocked) ... FAIL
+
+======================================================================
+FAIL: test_password_hash_is_salted_pbkdf2 (test_notes_service.TestNotesService.test_password_hash_is_salted_pbkdf2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\tyagi\AppData\Local\Temp\tmpacwcoefj\test_notes_service.py", line 53, in test_password_hash_is_salted_pbkdf2
+    self.assertTrue(h1.startswith("pbkdf2_sha256$"))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_path_traversal_blocked (test_notes_service.TestNotesService.test_path_traversal_blocked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\tyagi\AppData\Local\Temp\tmpacwcoefj\test_notes_service.py", line 47, in test_path_traversal_blocked
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_sqli_blocked (test_notes_service.TestNotesService.test_sqli_blocked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\tyagi\AppData\Local\Temp\tmpacwcoefj\test_notes_service.py", line 38, in test_sqli_blocked
+    self.assertEqual(rows, [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^
+AssertionError: Lists differ: [(2, 'secret', 'Internal key')] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+(2, 'secret', 'Internal key')
+
+- [(2, 'secret', 'Internal key')]
++ []
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.046s
+
+FAILED (failures=3)
+
+=== 2. New security tests against PATCHED code (expected PASS) ===
+test_hash_password_returns_string (test_notes_service.TestNotesService.test_hash_password_returns_string) ... ok
+test_password_hash_is_salted_pbkdf2 (test_notes_service.TestNotesService.test_password_hash_is_salted_pbkdf2) ... ok
+test_path_traversal_blocked (test_notes_service.TestNotesService.test_path_traversal_blocked) ... ok
+test_read_attachment (test_notes_service.TestNotesService.test_read_attachment) ... ok
+test_search_public_note (test_notes_service.TestNotesService.test_search_public_note) ... ok
+test_sqli_blocked (test_notes_service.TestNotesService.test_sqli_blocked) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.686s
+
+OK
+
+=== Timings ===
+baseline_regex_scan_sec=0.0013
+verify_suite_sec=1.7657
+baseline_scanner_hits=['WEAK_HASH: hashlib.md5() detected']

@@ -1,0 +1,8 @@
+test_hash_password_returns_string (test_notes_service.TestNotesService.test_hash_password_returns_string) ... ok
+test_read_attachment (test_notes_service.TestNotesService.test_read_attachment) ... ok
+test_search_public_note (test_notes_service.TestNotesService.test_search_public_note) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.042s
+
+OK
