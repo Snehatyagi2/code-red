@@ -1,4 +1,5 @@
 {
+  "assurance_level": "standard",
   "google_docs": {
     "enabled": false,
     "hacker_doc_id": "",

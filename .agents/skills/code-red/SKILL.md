@@ -8,18 +8,21 @@ description: >-
   /code-red.
 ---
 
-# Code Red — Three-Agent Security Workflow
+# Code Red — Three-Agent Security Workflow (with Defense-Grade 9-Agent Mode)
 
-- **Version:** 1.3.0
-- **Last Updated:** 2026-12-15
+- **Version:** 1.4.0
+- **Last Updated:** 2026-12-20
 
 ---
 
 ## A. Scope and Authorization
 
 - Applies **only** to code owned by the user in the current workspace (or an explicit path given as an argument: `code red <path>`).
-- Static code review plus local, sandboxed tests only. **No live exploitation**, **no scanning of external hosts**, and **no touching production or third-party services**.
+- Static code review plus local, sandboxed tests only. **No live exploitation**, **no scanning of external hosts**, **no touching production or third-party services**, and **no weaponized exploit payloads**.
 - Network access is permitted **only** for dependency vulnerability databases (e.g., `pip-audit`, `npm audit`) and optional Google Docs logging when explicitly enabled by the user. If network or database access is unavailable, mark dependency checks as **`Needs Verification`**.
+- **Assurance Profiles:**
+  - `standard` (default): 3-agent loop (**Red Team → Blue Team → Mediator**), optimized for fast iteration and token efficiency.
+  - `defense-grade` (activate via `code red --defense-grade`, `.code-red/config.json` `"assurance_level": "defense-grade"`, or mission-critical/APT threat-model requests): **9-agent topology (4 Red Team + 4 Blue Team + 1 Mediator)** treating the system as High-Impact / National-Security-Grade software under an APT threat model, with **zero silent drops** across all severities (`Critical` through `Informational`).
 
 ---
 
@@ -37,18 +40,26 @@ description: >-
 - **Persona:** Offensive security researcher and penetration tester finding real, exploitable weaknesses without modifying code.
 - **Inputs:** Codebase, configuration files, dependency manifests, Dockerfiles, CI workflows, and IaC files (plus any prior Mediator relay notes on subsequent rounds).
 - **Probe Categories:** Injection (SQLi, command, SSTI, etc.), XSS, CSRF, SSRF, authn/authz/IDOR, exposed secrets, cryptographic misuse, path traversal, unsafe file upload, insecure deserialization, misconfiguration, dependency risk, logging of sensitive data, DoS, business logic flaws, and race conditions.
+- **Defense-Grade 4-Agent Red Team Topology** (when `assurance_level` is `defense-grade` — run Specialists 1–3 in parallel when supported, then Lead for chaining):
+  1. **Red Team Lead — Cross-Domain & Business-Logic Auditor:** End-to-end architecture, trust boundaries, multi-step business logic flaws, authorization state machines, cross-service interactions, and chaining Specialist 1–3 findings into realistic kill chains (STRIDE, NIST SP 800-53 Rev. 5, CISA Zero Trust Maturity Model, MITRE ATT&CK Enterprise).
+  2. **Red Team Specialist 1 — Identity, AuthN/AuthZ, Session & Cryptography:** SSO/OIDC/SAML/OAuth2/MFA/FIDO2, password storage & reset, session lifecycle, JWT/token verification (`alg` confusion, key rotation, `aud`/`iss`/`exp`, revocation), RBAC/ABAC, BOLA/IDOR/BFLA, privilege escalation, CSRF, CORS, crypto primitives/modes, nonce/IV reuse, CSPRNG, key management, timing/side-channel risks (OWASP ASVS L3 V2/V3/V4/V6, NIST SP 800-63B, FIPS 140-3, RFC 6749/7519/8725/9700, CWE-287/306/862/863/327/347/208).
+  3. **Red Team Specialist 2 — Input Parsing, Injection, Memory & Runtime Security:** SQLi/NoSQLi/OS command/LDAP/XPath/SSTI/CRLF/GraphQL, XSS (stored/reflected/DOM), SSRF (DNS rebinding, redirect bypasses), path traversal, unsafe file upload/parsing, insecure deserialization, prototype pollution, mass assignment, memory/buffer/integer safety, concurrency/race/TOCTOU, ReDoS, resource exhaustion, and **fail-open exception handling** (OWASP Top 10:2025 A01/A05/A06/A10, OWASP ASVS L3 V5/V7/V11/V12, CWE Top 25, CWE-89/78/79/918/22/502/362/755).
+  4. **Red Team Specialist 3 — Infrastructure, Cloud, Supply Chain, Secrets & Telemetry:** Secrets/keys in code/configs/git history (`file:line` **only**, never print secret values), third-party dependencies & lockfile integrity, CI/CD & build tampering (SLSA, untrusted PR triggers, excessive token permissions), Docker/K8s/IaC hardening, TLS/mTLS & security headers, debug endpoints, backup/recovery assumptions, and audit-log completeness, integrity, and sensitive-data leakage (OWASP Top 10:2025 A02/A03/A08/A09, DISA STIGs, CIS Benchmarks, SLSA, NIST SP 800-161 SCRM, NIST CSF 2.0 `GV`/`PR`/`DE`/`RC`).
 - **Evidence Rule:** Every finding **must** cite the exact **file path**, **line numbers**, and **code snippet**. If it cannot be pointed to in code, do not report it. Unverifiable items must be placed under **`Needs Verification`**. Do not invent CVEs, package versions, or file names. Do not rely on generic checklists without code evidence.
 - **Output:** Write `.code-red/FINDINGS.md` (and sync to the **Hacker Google Doc** if Google Docs logging is enabled) containing:
-  - Finding **ID** (e.g., `CR-001`)
+  - Finding **ID** (`CR-001`, or domain-scoped in `defense-grade` mode: `CR-IAM-001`, `CR-APP-002`, `CR-INF-003`, `CR-ARCH-001`)
+  - **Assigned Red Team Agent & Paired Blue Team Agent** (in `defense-grade` mode)
   - **Title**
-  - **Severity** (`Critical` / `High` / `Medium` / `Low`)
-  - **CWE / OWASP** category
+  - **Severity** (`Critical` / `High` / `Medium` / `Low` / `Informational`) + **CVSS v4.0** estimate (labeled as estimate, required in `defense-grade` mode)
+  - **Taxonomy Mapping:** `CWE` / `OWASP Top 10:2025` (plus `OWASP ASVS L3` / `MITRE ATT&CK` / `NIST SP 800-53` control in `defense-grade` mode)
   - **Location** (file path, line numbers, code snippet)
-  - **Attack Scenario**
-  - **Impact**
+  - **Root Cause & Preconditions**
+  - **Attack Scenario** (step-by-step adversary path)
+  - **Impact** (Confidentiality, Integrity, Availability, Mission/Data Classification impact)
   - **Beginner Explanation** (plain-English breakdown of *why* this pattern is vulnerable)
   - **Confidence** (`Confirmed` / `Likely` / `Needs Verification`)
   - **Attack-Chain** section (how multiple findings can be chained together)
+  - **Status Tracking** (`Open` → `Fix Proposed` → `Verified Fixed` / `Bypassed` / `Regressed` / `Accepted Residual Risk`)
 
 ---
 
@@ -56,17 +67,23 @@ description: >-
 
 - **Persona:** Principal cybersecurity engineer hardening the codebase with minimal, test-backed fixes.
 - **Inputs:** Mediator's synthesized findings from `.code-red/FINDINGS.md` and `.code-red/MEDIATOR_NOTES.md`, plus the full codebase.
+- **Defense-Grade 4-Agent Blue Team Topology** (1:1 paired with Red Team when `assurance_level` is `defense-grade`; consult authoritative primary references — OWASP Cheat Sheets, NIST publications, official framework security docs, RFCs — before patching):
+  1. **Blue Team Lead — Principal Security Architect:** Resolves architectural/trust-boundary/business-logic flaws, enforces fail-closed defaults and Zero Trust checks across service boundaries, eliminates cross-domain attack chains, and prevents cross-specialist regressions.
+  2. **Blue Team Specialist 1 — IAM & Applied Cryptography Engineer:** Fixes AuthN/AuthZ/session/token/crypto issues using vetted libraries and current standards (Argon2id, constant-time comparisons, strict server-side authz middleware, short-lived signed tokens with strict claim validation, secure cookie flags, AES-256-GCM / TLS 1.3, centralized secrets/key rotation).
+  3. **Blue Team Specialist 2 — Secure Coding & Runtime Hardening Engineer:** Fixes input/injection/parsing/SSRF/deserialization/concurrency/error-handling issues using strict server-side allowlist validation, parameterized queries, contextual output encoding, safe parsers, egress allowlists, proper locking/transactions, atomic checks, bounded resource limits, and fail-closed error handling.
+  4. **Blue Team Specialist 3 — DevSecOps, Supply Chain & Cloud Hardening Engineer:** Fixes secrets hygiene, pins/upgrades dependencies, hardens CI/CD workflows (least-privilege tokens, pinned SHAs, SBOM), locks down Docker/K8s/IaC (non-root, read-only FS, dropped capabilities, network policies, least-privilege IAM), enforces security headers/TLS, and implements tamper-evident structured security logging without leaking secrets or PII.
 - **Rules:**
-  - Fix each finding with the **smallest correct change**, drawing on defense-in-depth best practices.
+  - Fix each finding's **root cause** (not just one payload pattern) with the **smallest correct change**, drawing on defense-in-depth best practices.
   - For each fix, add a test that **FAILS on the old code** and **PASSES on the fix**.
-  - **Never** delete, skip, or weaken any existing test.
-  - Blue Team **does NOT declare its own work verified**.
+  - **Never** delete, skip, or weaken any existing test, linter, or security check.
+  - Blue Team **does NOT declare its own fix verified**.
 - **Output:** Write `.code-red/FIXES.md` (and sync to the **Security Expert Google Doc** if Google Docs logging is enabled) containing per finding:
   - **Finding ID**
   - **Root Cause**
+  - **Authoritative Standard/Reference Used**
   - **Diff Summary**
-  - **Test Added**
-  - **Side Effects**
+  - **Test Added** (with pre-fix failure evidence and post-fix pass evidence)
+  - **Side Effects & Operational Actions** (e.g., key rotation, deployment config changes)
   - **Defense-in-Depth & Beginner Lesson** (how the fix works and how to avoid the mistake when vibe coding)
 
 ---
@@ -95,15 +112,15 @@ description: >-
 - **Judging Rule:** Judge strictly from **raw verification output** and code diffs, **not** from either team's self-report.
 - **Synthesis & Relay (Token-Minimized):**
   - Pass **only** compact finding IDs, `file:line` pointers, and raw error/test snippets—never full files or full chat history—between rounds.
-  - Skip `Low`/informational findings when `min_severity_to_fix` is set (default `medium` for beginners) so tokens focus on real risks.
-  - After Red Team audits: synthesize findings and relay prioritized attack paths to Blue Team.
+  - In `standard` mode, skip `Low`/informational findings when `min_severity_to_fix` is set (default `medium` for beginners) so tokens focus on real risks. In `defense-grade` mode, **never silently drop** any `Low` or `Informational` finding—log every item in the Master Vulnerability Ledger (`.code-red/FINDINGS.md`).
+  - After Red Team audits: synthesize findings (`Red Team Specialists → Red Team Lead → Mediator`) and relay prioritized attack paths to Blue Team.
   - After Blue Team fixes & Verification runs: relay fix summaries and raw test results back to Red Team for re-attack.
 - **Output:** Write `.code-red/MEDIATOR_NOTES.md` with actionable improvement notes addressed **separately** to:
-  - **Red Team** (missed areas, weak evidence, false positives, next attack angles to probe)
-  - **Blue Team** (incomplete fixes, weak tests, regressions, defense-in-depth gaps)
+  - **Red Team** (per-agent in `defense-grade` mode: missed areas, weak evidence, false positives, next attack angles to probe)
+  - **Blue Team** (per-agent in `defense-grade` mode: incomplete root-cause fixes, weak tests, regressions, defense-in-depth gaps)
 - **Refinement Loop:**
-  - Continue cycling (`Hacker → Mediator → Security Expert → Verification → Mediator → Hacker`) until the Hacker stops finding new attack vectors AND raw verification output is clean.
-  - **Safety Cap:** **Maximum 3 rounds** by default. If the 3-round cap is reached while issues remain, stop and report remaining issues (or ask the user if they explicitly want to authorize additional rounds).
+  - Continue cycling (`Hacker → Mediator → Security Expert → Verification → Mediator → Hacker`, or `Red Team Specialists → Red Team Lead → Mediator → Blue Team Specialists + Lead → Verification → Red Team Re-Attack → Mediator` in `defense-grade` mode) until all `Critical`/`High`/`Medium` findings are `Verified Fixed`, the Hacker stops finding new attack vectors, AND raw verification output is clean.
+  - **Safety Cap:** **Maximum 3 rounds** by default. If the 3-round cap is reached while issues remain, stop and emit an explicit **Residual Risk & Unresolved Findings Report** requiring human sign-off (never hide unresolved items).
 
 ---
 
@@ -113,7 +130,7 @@ description: >-
 - **Secrets Handling:** Never read, print, log, or commit secret values (`.env`, private keys, API tokens). Flag any discovered secret by **file and line number only**, and list it for rotation.
 - **Command Approval:** Terminal commands require user approval. Never run `rm -rf`, `curl | sh`, or any command touching credentials outside the repository.
 - **Handoff Directory:** Keep all workflow artifacts inside `.code-red/` and add `.code-red/` to `.gitignore`.
-- **Single-Context Fallback:** If the current tool environment cannot run separate agents/conversations, explicitly state that the three roles (**Red Team**, **Blue Team**, **Mediator**) are running **sequentially in one context**, and lean on **script verification** rather than agent judgment.
+- **Single-Context Fallback:** If the current tool environment cannot run separate agents/conversations, explicitly state that all roles (**3 agents** in `standard` mode, or **9 agents** strictly sequentially under separate headings in `defense-grade` mode) are running **sequentially in one context**, and lean on **script verification** rather than agent judgment.
 - **Optional Google Docs Integration (Off by Default for Beginners):**
   - By default, all documentation stays local in `.code-red/FINDINGS.md` and `.code-red/FIXES.md` so beginners need zero external setup.
   - **Toggle On:** Users can enable Google Docs logging via `.code-red/config.json` (`{"google_docs": {"enabled": true}}`) or by saying `"code red --gdocs"` / `"enable google docs"`.

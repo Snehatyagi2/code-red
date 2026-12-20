@@ -47,6 +47,19 @@ class TestSkillSpecs(unittest.TestCase):
             "Security Expert Defense Log",
             "Zero-Token Pre-Filter",
             "Token-Minimized",
+            "defense-grade",
+            "Red Team Lead",
+            "Red Team Specialist 1",
+            "Red Team Specialist 2",
+            "Red Team Specialist 3",
+            "Blue Team Lead",
+            "Blue Team Specialist 1",
+            "Blue Team Specialist 2",
+            "Blue Team Specialist 3",
+            "CVSS v4.0",
+            "MITRE ATT&CK",
+            "OWASP ASVS L3",
+            "Residual Risk",
         ]:
             self.assertIn(marker, skill)
 
@@ -54,6 +67,7 @@ class TestSkillSpecs(unittest.TestCase):
         import json
 
         cfg = json.loads((REPO_ROOT / ".code-red.config.example.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["assurance_level"], "standard")
         self.assertFalse(cfg["google_docs"]["enabled"])
         self.assertTrue(cfg["beginner_explanations"])
         self.assertEqual(cfg["max_rounds"], 3)
