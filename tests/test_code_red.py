@@ -61,6 +61,11 @@ class TestSkillSpecs(unittest.TestCase):
             "OWASP ASVS L3",
             "Residual Risk",
             "code red ultra",
+            ".code-red/CODE_RED_RESULTS.md",
+            "Vulnerabilities Found by Red Team",
+            "How Team Blue Fixed Them",
+            "Security Posture & Verification Report",
+            "Remaining Areas & Open Risks",
         ]:
             self.assertIn(marker, skill)
 

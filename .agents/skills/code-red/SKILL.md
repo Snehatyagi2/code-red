@@ -143,13 +143,19 @@ description: >-
 
 ## I. Final Report (End of Run)
 
-Present a structured, beginner-friendly final summary including:
-- Finding counts by severity (`Critical`, `High`, `Medium`, `Low`)
-- Status counts (`Fixed` / `Unfixed` / `Bypassed`)
-- `Needs Verification` items
-- Secrets flagged for rotation (file and line only)
-- Files changed & Tests added
-- Baseline vs. final test results
-- Rounds used (out of max 3)
-- Optional Google Doc links (if Google Docs logging was enabled)
-- Key security takeaways for beginners & recommended next steps (the user merges the `code-red/<date>` branch manually)
+At the end of the run, the **Mediator** must write **`.code-red/CODE_RED_RESULTS.md`** (and present a concise summary in chat) containing these four required sections:
+
+1. **Vulnerabilities Found by Red Team (Hackers):**
+   - Finding counts by severity (`Critical`, `High`, `Medium`, `Low`, `Informational`) and status (`Fixed` / `Unfixed` / `Bypassed` / `Regressed`).
+   - Table/list of every finding with ID, severity, CWE/OWASP, exact `file:line`, and attack scenario.
+2. **How Team Blue Fixed Them:**
+   - Per-finding root cause, diff summary, files changed, and regression test added (with pre-fix failure and post-fix pass evidence).
+   - Defense-in-depth notes and beginner takeaways.
+3. **Security Posture & Verification Report:**
+   - Overall security assessment based strictly on raw `.code-red/verify-<round>.txt` output (baseline vs. final test suite, linters, SAST/SCA, and secret scan results).
+   - Rounds used (out of max 3) and optional Google Doc links (if enabled).
+4. **Remaining Areas & Open Risks:**
+   - Any unfixed, bypassed, or `Accepted Residual Risk` findings (explicit Residual Risk report if the 3-round cap was reached).
+   - `Needs Verification` items (e.g., offline dependency checks, unconfigured runtime/DAST surfaces).
+   - Secrets flagged for rotation (`file:line` only, never values).
+   - Untested/out-of-scope areas and recommended next steps (the user merges the `code-red/<date>` branch manually).
