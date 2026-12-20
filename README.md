@@ -40,16 +40,18 @@ Ran 6 tests in 0.686s — OK
 **Windows (PowerShell):**
 ```powershell
 git clone https://github.com/Snehatyagi2/code-red.git
-cd code-red; .\install.ps1
+cd code-red; .\install.ps1            # Antigravity (default)
+.\install.ps1 -Platform all          # Antigravity + Claude Code + Codex CLI
 ```
 
 **macOS / Linux (`Needs Verification` locally — tested in CI):**
 ```bash
 git clone https://github.com/Snehatyagi2/code-red.git
-cd code-red && chmod +x install.sh && ./install.sh
+cd code-red && chmod +x install.sh && ./install.sh            # Antigravity (default)
+./install.sh --platform all                                   # Antigravity + Claude Code + Codex CLI
 ```
 
-Preview changes first with `-DryRun` (`--dry-run`) or remove cleanly with `-Uninstall` (`--uninstall`).
+Preview changes first with `-DryRun` (`--dry-run`), target a single tool with `-Platform antigravity|claude|codex` (`--platform ...`), or remove cleanly with `-Uninstall` (`--uninstall`).
 
 ---
 

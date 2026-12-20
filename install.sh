@@ -8,6 +8,7 @@ END_MARKER="<!-- code-red:end v${VERSION} -->"
 DRY_RUN=0
 UNINSTALL=0
 CONFIG_ROOT=""
+PLATFORM="antigravity"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -20,15 +21,15 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --config-root)
-      if [[ $# -lt 2 || -z "$2" ]]; then
-        echo "Error: --config-root requires a non-empty path" >&2
-        exit 1
-      fi
-      CONFIG_ROOT="$2"
+      CONFIG_ROOT="${2:-}"
+      shift 2
+      ;;
+    --platform)
+      PLATFORM="${2:-}"
       shift 2
       ;;
     -h|--help)
-      echo "Usage: $0 [--dry-run] [--uninstall] [--config-root <path>]"
+      echo "Usage: ./install.sh [--dry-run] [--uninstall] [--platform antigravity|claude|codex|all] [--config-root <path>]"
       exit 0
       ;;
     *)
@@ -38,19 +39,21 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "${CONFIG_ROOT}" ]]; then
-  if [[ -z "${HOME:-}" ]]; then
-    echo "Error: HOME is not set. Pass --config-root explicitly." >&2
+case "${PLATFORM}" in
+  antigravity|claude|codex|all) ;;
+  *)
+    echo "Error: Unknown platform '${PLATFORM}'. Expected antigravity, claude, codex, or all." >&2
     exit 1
-  fi
-  CONFIG_ROOT="${HOME}/.gemini/config"
+    ;;
+esac
+
+if [[ "${PLATFORM}" == "all" && -n "${CONFIG_ROOT}" ]]; then
+  echo "Error: --config-root cannot be combined with --platform all." >&2
+  exit 1
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_SKILL="${SCRIPT_DIR}/.agents/skills/code-red/SKILL.md"
-SKILL_DIR="${CONFIG_ROOT}/skills/code-red"
-SKILL_TARGET="${SKILL_DIR}/SKILL.md"
-RULES_FILE="${CONFIG_ROOT}/GEMINI.md"
 
 backup_file() {
   local target="$1"
@@ -60,12 +63,45 @@ backup_file() {
   echo "Backed up ${target} -> ${target}.bak-${stamp}"
 }
 
-read -r -d '' TRIGGER_BLOCK <<EOF || true
+install_for_platform() {
+  local plat="$1"
+  local root="${2}"
+  local rules_name=""
+  local header=""
+  local display_path=""
+
+  case "${plat}" in
+    antigravity)
+      root="${root:-${HOME}/.gemini/config}"
+      rules_name="GEMINI.md"
+      header="# Global Antigravity Rules"
+      display_path="~/.gemini/config/skills/code-red/SKILL.md"
+      ;;
+    claude)
+      root="${root:-${HOME}/.claude}"
+      rules_name="CLAUDE.md"
+      header="# Global Claude Code Rules"
+      display_path="~/.claude/skills/code-red/SKILL.md"
+      ;;
+    codex)
+      root="${root:-${HOME}/.codex}"
+      rules_name="AGENTS.md"
+      header="# Global Codex Rules"
+      display_path="~/.codex/skills/code-red/SKILL.md"
+      ;;
+  esac
+
+  local skill_dir="${root}/skills/code-red"
+  local skill_target="${skill_dir}/SKILL.md"
+  local rules_file="${root}/${rules_name}"
+
+  local trigger_block
+  read -r -d '' trigger_block <<EOF || true
 ${BEGIN_MARKER}
 ## Code Red Workflow Trigger
 
 - **Exact Start-of-Message Triggers:**
-  - \`code red\` (or \`code red <path>\` / \`/code-red\`): For simple security issues — activate \`code-red\` (\`~/.gemini/config/skills/code-red/SKILL.md\`) in **\`standard\` (3-agent)** mode.
+  - \`code red\` (or \`code red <path>\` / \`/code-red\`): For simple security issues — activate \`code-red\` (\`${display_path}\`) in **\`standard\` (3-agent)** mode.
   - \`code red ultra\` (or \`code red ultra <path>\` / \`/code-red-ultra\`): For important or mission-critical projects — activate \`code-red\` in **\`defense-grade\` (9-agent)** mode.
   - Match case-insensitively at the start of the message (check \`code red ultra\` before \`code red\`).
 - **No Mid-Sentence Triggering:** Do **NOT** trigger the workflow when \`code red\` appears mid-sentence or in normal conversation (for example: \`"the server is in code red status"\` must NOT trigger it).
@@ -74,72 +110,68 @@ ${BEGIN_MARKER}
 ${END_MARKER}
 EOF
 
-if [[ "${UNINSTALL}" -eq 1 ]]; then
-  if [[ -d "${SKILL_DIR}" ]]; then
-    if [[ "${DRY_RUN}" -eq 1 ]]; then
-      echo "[DRY-RUN] Would remove ${SKILL_DIR}"
-    else
-      rm -rf "${SKILL_DIR}"
-      echo "Removed ${SKILL_DIR}"
-    fi
-  else
-    echo "Skill directory not found: ${SKILL_DIR}"
-  fi
-
-  if [[ -f "${RULES_FILE}" ]]; then
-    if grep -qE "<!-- code-red:begin v[^>]+ -->" "${RULES_FILE}"; then
+  if [[ "${UNINSTALL}" -eq 1 ]]; then
+    if [[ -d "${skill_dir}" ]]; then
       if [[ "${DRY_RUN}" -eq 1 ]]; then
-        echo "[DRY-RUN] Would remove code-red trigger block from ${RULES_FILE}"
+        echo "[DRY-RUN] Would remove ${skill_dir}"
       else
-        backup_file "${RULES_FILE}"
-        python3 - "${RULES_FILE}" <<'PYEOF'
+        rm -rf "${skill_dir}"
+        echo "Removed ${skill_dir}"
+      fi
+    else
+      echo "Skill directory not found: ${skill_dir}"
+    fi
+
+    if [[ -f "${rules_file}" ]]; then
+      if grep -qE "<!-- code-red:begin v[^>]+ -->" "${rules_file}"; then
+        if [[ "${DRY_RUN}" -eq 1 ]]; then
+          echo "[DRY-RUN] Would remove code-red trigger block from ${rules_file}"
+        else
+          backup_file "${rules_file}"
+          python3 - "${rules_file}" "${header}" <<'PYEOF'
 import pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
+header = sys.argv[2]
 text = p.read_text(encoding="utf-8")
 updated = re.sub(r"\n?<!-- code-red:begin v[^>]+ -->.*?<!-- code-red:end v[^>]+ -->\n?", "\n", text, flags=re.DOTALL).strip()
-if not updated or updated == "# Global Antigravity Rules":
+if not updated or updated == header:
     p.unlink()
     print(f"Removed empty {p}")
 else:
     p.write_text(updated + "\n", encoding="utf-8")
     print(f"Removed code-red trigger block from {p}")
 PYEOF
+        fi
+      else
+        echo "No code-red trigger block found in ${rules_file}"
       fi
-    else
-      echo "No code-red trigger block found in ${RULES_FILE}"
     fi
+    return
   fi
-  exit 0
-fi
 
-if [[ ! -f "${SOURCE_SKILL}" ]]; then
-  echo "Error: Source skill not found: ${SOURCE_SKILL}" >&2
-  exit 1
-fi
-
-if [[ "${DRY_RUN}" -eq 1 ]]; then
-  echo "[DRY-RUN] Would ensure directory ${SKILL_DIR}"
-  echo "[DRY-RUN] Would copy ${SOURCE_SKILL} -> ${SKILL_TARGET}"
-  if [[ -f "${RULES_FILE}" ]]; then
-    echo "[DRY-RUN] Would backup and update ${RULES_FILE} with ${BEGIN_MARKER}"
-  else
-    echo "[DRY-RUN] Would create ${RULES_FILE} with ${BEGIN_MARKER}"
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    echo "[DRY-RUN] (${plat}) Would ensure directory ${skill_dir}"
+    echo "[DRY-RUN] (${plat}) Would copy ${SOURCE_SKILL} -> ${skill_target}"
+    if [[ -f "${rules_file}" ]]; then
+      echo "[DRY-RUN] (${plat}) Would backup and update ${rules_file} with ${BEGIN_MARKER}"
+    else
+      echo "[DRY-RUN] (${plat}) Would create ${rules_file} with ${BEGIN_MARKER}"
+    fi
+    return
   fi
-  exit 0
-fi
 
-mkdir -p "${SKILL_DIR}"
-if [[ -f "${SKILL_TARGET}" ]] && ! cmp -s "${SOURCE_SKILL}" "${SKILL_TARGET}"; then
-  backup_file "${SKILL_TARGET}"
-fi
-cp "${SOURCE_SKILL}" "${SKILL_TARGET}"
-echo "Installed global code-red skill to ${SKILL_TARGET}"
+  mkdir -p "${skill_dir}"
+  if [[ -f "${skill_target}" ]] && ! cmp -s "${SOURCE_SKILL}" "${skill_target}"; then
+    backup_file "${skill_target}"
+  fi
+  cp "${SOURCE_SKILL}" "${skill_target}"
+  echo "Installed global code-red skill (${plat}) to ${skill_target}"
 
-if [[ -f "${RULES_FILE}" ]]; then
-  if grep -qE "<!-- code-red:begin v[^>]+ -->" "${RULES_FILE}"; then
-    if ! grep -qF "${BEGIN_MARKER}" "${RULES_FILE}"; then
-      backup_file "${RULES_FILE}"
-      python3 - "${RULES_FILE}" "${TRIGGER_BLOCK}" <<'PYEOF'
+  if [[ -f "${rules_file}" ]]; then
+    if grep -qE "<!-- code-red:begin v[^>]+ -->" "${rules_file}"; then
+      if ! grep -qF "${BEGIN_MARKER}" "${rules_file}"; then
+        backup_file "${rules_file}"
+        python3 - "${rules_file}" "${trigger_block}" <<'PYEOF'
 import pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
 block = sys.argv[2].strip()
@@ -147,13 +179,13 @@ text = p.read_text(encoding="utf-8")
 updated = re.sub(r"<!-- code-red:begin v[^>]+ -->.*?<!-- code-red:end v[^>]+ -->", block, text, flags=re.DOTALL)
 p.write_text(updated, encoding="utf-8")
 PYEOF
-      echo "Updated code-red trigger block (v${VERSION}) in ${RULES_FILE}"
-    else
-      echo "GEMINI.md already up to date (v${VERSION})."
-    fi
-  elif grep -q "Code Red Workflow Trigger" "${RULES_FILE}"; then
-    backup_file "${RULES_FILE}"
-    python3 - "${RULES_FILE}" "${TRIGGER_BLOCK}" <<'PYEOF'
+        echo "Updated code-red trigger block (v${VERSION}) in ${rules_file}"
+      else
+        echo "${rules_name} already up to date (v${VERSION})."
+      fi
+    elif grep -q "Code Red Workflow Trigger" "${rules_file}"; then
+      backup_file "${rules_file}"
+      python3 - "${rules_file}" "${trigger_block}" <<'PYEOF'
 import pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
 block = sys.argv[2].strip()
@@ -161,13 +193,33 @@ text = p.read_text(encoding="utf-8")
 updated = re.sub(r"## Code Red Workflow Trigger.*?(?=\n## |\Z)", block, text, flags=re.DOTALL)
 p.write_text(updated, encoding="utf-8")
 PYEOF
-    echo "Migrated legacy trigger block to v${VERSION} in ${RULES_FILE}"
+      echo "Migrated legacy trigger block to v${VERSION} in ${rules_file}"
+    else
+      backup_file "${rules_file}"
+      printf "\n%s\n" "${trigger_block}" >> "${rules_file}"
+      echo "Appended code-red trigger block (v${VERSION}) to ${rules_file}"
+    fi
   else
-    backup_file "${RULES_FILE}"
-    printf "\n%s\n" "${TRIGGER_BLOCK}" >> "${RULES_FILE}"
-    echo "Appended code-red trigger block (v${VERSION}) to ${RULES_FILE}"
+    mkdir -p "$(dirname "${rules_file}")"
+    printf "%s\n\n%s\n" "${header}" "${trigger_block}" > "${rules_file}"
+    echo "Created ${rules_file} with code-red trigger block (v${VERSION})"
   fi
+}
+
+if [[ "${UNINSTALL}" -eq 0 && ! -f "${SOURCE_SKILL}" ]]; then
+  echo "Error: Source skill not found: ${SOURCE_SKILL}" >&2
+  exit 1
+fi
+
+if [[ -z "${CONFIG_ROOT}" && -z "${HOME:-}" ]]; then
+  echo "Error: HOME is not set. Pass --config-root explicitly." >&2
+  exit 1
+fi
+
+if [[ "${PLATFORM}" == "all" ]]; then
+  for p in antigravity claude codex; do
+    install_for_platform "${p}" ""
+  done
 else
-  printf "# Global Antigravity Rules\n\n%s\n" "${TRIGGER_BLOCK}" > "${RULES_FILE}"
-  echo "Created ${RULES_FILE} (v${VERSION})"
+  install_for_platform "${PLATFORM}" "${CONFIG_ROOT}"
 fi

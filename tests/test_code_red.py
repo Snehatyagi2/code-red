@@ -219,6 +219,43 @@ class TestInstallers(unittest.TestCase):
             self.assertIn("Always write tests.", gemini.read_text(encoding="utf-8"))
             self.assertNotIn("code-red:begin", gemini.read_text(encoding="utf-8"))
 
+    @unittest.skipUnless(sys.platform.startswith("win") or shutil.which("pwsh"), "PowerShell required")
+    def test_powershell_claude_and_codex_platforms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            claude_root = pathlib.Path(tmp) / "claude"
+            res = self._run_ps("-Platform", "claude", "-ConfigRoot", str(claude_root))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertTrue((claude_root / "CLAUDE.md").exists())
+            self.assertTrue((claude_root / "skills" / "code-red" / "SKILL.md").exists())
+            self.assertIn("code red ultra", (claude_root / "CLAUDE.md").read_text(encoding="utf-8"))
+
+            codex_root = pathlib.Path(tmp) / "codex"
+            res = self._run_ps("-Platform", "codex", "-ConfigRoot", str(codex_root))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertTrue((codex_root / "AGENTS.md").exists())
+            self.assertTrue((codex_root / "skills" / "code-red" / "SKILL.md").exists())
+            self.assertIn("code red ultra", (codex_root / "AGENTS.md").read_text(encoding="utf-8"))
+
+            import os
+
+            env = os.environ.copy()
+            env["USERPROFILE"] = tmp
+            shell = shutil.which("pwsh") or shutil.which("powershell")
+            dry_all = subprocess.run(
+                [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(REPO_ROOT / "install.ps1"), "-DryRun", "-Platform", "all"],
+                capture_output=True,
+                text=True,
+                check=False,
+                env=env,
+            )
+            self.assertEqual(dry_all.returncode, 0, dry_all.stderr)
+            self.assertIn("(antigravity)", dry_all.stdout)
+            self.assertIn("(claude)", dry_all.stdout)
+            self.assertIn("(codex)", dry_all.stdout)
+
+        self.assertTrue((REPO_ROOT / "CLAUDE.md").exists())
+        self.assertIn("code red ultra", (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
