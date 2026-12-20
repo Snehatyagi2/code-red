@@ -60,6 +60,7 @@ class TestSkillSpecs(unittest.TestCase):
             "MITRE ATT&CK",
             "OWASP ASVS L3",
             "Residual Risk",
+            "code red ultra",
         ]:
             self.assertIn(marker, skill)
 
@@ -154,6 +155,7 @@ class TestInstallers(unittest.TestCase):
             self.assertTrue(gemini.exists())
             self.assertTrue(skill.exists())
             self.assertIn("<!-- code-red:begin v1.1.0 -->", gemini.read_text(encoding="utf-8"))
+            self.assertIn("code red ultra", gemini.read_text(encoding="utf-8"))
 
             # 3. Idempotent re-run
             res = self._run_ps("-ConfigRoot", str(cfg))

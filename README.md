@@ -107,8 +107,11 @@ Measured on [examples/vulnerable-notes-app/](examples/vulnerable-notes-app/) (3 
 
 ## 7. Configuration and Usage
 
-- **Triggers (global after install):** Start a message with `code red`, `code red <path>`, `code red --gdocs`, or `/code-red`. Mid-sentence mentions (e.g., *"the server is in code red status"*) do **not** trigger the workflow.
-- **Defense-Grade 9-Agent Mode:** Pass `code red --defense-grade` or set `"assurance_level": "defense-grade"` in `.code-red/config.json` to activate the **9-agent topology** (4 specialized Red Team auditors + 4 paired Blue Team engineers + 1 Mediator) with zero silent drops, CVSS v4.0 estimates, OWASP ASVS L3 / MITRE ATT&CK / NIST SP 800-53 mappings, and an explicit Residual Risk report if the 3-round cap is reached.
+- **Triggers (global after install):**
+  - `code red` (or `code red <path>`, `code red --gdocs`, `/code-red`): **3-agent `standard` mode** for simple security issues.
+  - `code red ultra` (or `code red ultra <path>`, `/code-red-ultra`): **9-agent `defense-grade` mode** for important/mission-critical projects.
+  - Mid-sentence mentions (e.g., *"the server is in code red status"*) do **not** trigger the workflow.
+- **Defense-Grade 9-Agent Mode:** Trigger with `code red ultra` (or `code red --defense-grade` / `"assurance_level": "defense-grade"` in `.code-red/config.json`) to activate the **9-agent topology** (4 specialized Red Team auditors + 4 paired Blue Team engineers + 1 Mediator) with zero silent drops, CVSS v4.0 estimates, OWASP ASVS L3 / MITRE ATT&CK / NIST SP 800-53 mappings, and an explicit Residual Risk report if the 3-round cap is reached.
 - **Beginner-friendly by default:** Every finding and fix includes a plain-English explanation of *why* the code was vulnerable and *how* the fix prevents it.
 - **Optional Google Docs dual-logging (off by default):** Copy [.code-red.config.example.json](.code-red.config.example.json) to `.code-red/config.json` and set `"enabled": true` (or say `code red --gdocs`) to maintain simultaneous **Hacker Attack Log** and **Security Expert Defense Log** Google Docs via the `gdocs` plugin. If `gdocs` is unavailable, `code-red` falls back to local `.code-red/` Markdown files.
 - **Installer flags:**

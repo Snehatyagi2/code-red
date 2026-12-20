@@ -64,7 +64,10 @@ read -r -d '' TRIGGER_BLOCK <<EOF || true
 ${BEGIN_MARKER}
 ## Code Red Workflow Trigger
 
-- **Exact Start-of-Message Trigger:** When a user message begins with the exact phrase \`code red\` (case-insensitive), optionally followed by a target path (\`code red <path>\`), or invokes \`/code-red\`, immediately activate and follow the global \`code-red\` skill (\`~/.gemini/config/skills/code-red/SKILL.md\`).
+- **Exact Start-of-Message Triggers:**
+  - \`code red\` (or \`code red <path>\` / \`/code-red\`): For simple security issues — activate \`code-red\` (\`~/.gemini/config/skills/code-red/SKILL.md\`) in **\`standard\` (3-agent)** mode.
+  - \`code red ultra\` (or \`code red ultra <path>\` / \`/code-red-ultra\`): For important or mission-critical projects — activate \`code-red\` in **\`defense-grade\` (9-agent)** mode.
+  - Match case-insensitively at the start of the message (check \`code red ultra\` before \`code red\`).
 - **No Mid-Sentence Triggering:** Do **NOT** trigger the workflow when \`code red\` appears mid-sentence or in normal conversation (for example: \`"the server is in code red status"\` must NOT trigger it).
 - **Target Default:** If no \`<path>\` argument is provided, default to the current workspace root.
 - **Mandatory First Action:** Upon triggering, immediately print the target path, detected stack, and execution plan, and **wait for explicit user confirmation** per Section B (Preconditions) before creating a branch or making any edits.

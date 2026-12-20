@@ -1,11 +1,11 @@
 ---
 name: code-red
 description: >-
-  Three-agent security workflow (Red Team, Blue Team, Mediator) for static code
-  review, sandboxed test verification, remediation, re-attack, and iterative
-  refinement (max 3 rounds by default). Beginner-friendly with optional
-  dual Google Docs logging. Invoke via "code red" at the start of a message or
-  /code-red.
+  Multi-agent security workflow (3-agent standard mode or 9-agent defense-grade
+  mode) for static code review, sandboxed test verification, remediation,
+  re-attack, and iterative refinement (max 3 rounds by default). Invoke via
+  "code red" (simple security issues) or "code red ultra" (important projects)
+  at the start of a message, or /code-red.
 ---
 
 # Code Red — Three-Agent Security Workflow (with Defense-Grade 9-Agent Mode)
@@ -20,9 +20,9 @@ description: >-
 - Applies **only** to code owned by the user in the current workspace (or an explicit path given as an argument: `code red <path>`).
 - Static code review plus local, sandboxed tests only. **No live exploitation**, **no scanning of external hosts**, **no touching production or third-party services**, and **no weaponized exploit payloads**.
 - Network access is permitted **only** for dependency vulnerability databases (e.g., `pip-audit`, `npm audit`) and optional Google Docs logging when explicitly enabled by the user. If network or database access is unavailable, mark dependency checks as **`Needs Verification`**.
-- **Assurance Profiles:**
-  - `standard` (default): 3-agent loop (**Red Team → Blue Team → Mediator**), optimized for fast iteration and token efficiency.
-  - `defense-grade` (activate via `code red --defense-grade`, `.code-red/config.json` `"assurance_level": "defense-grade"`, or mission-critical/APT threat-model requests): **9-agent topology (4 Red Team + 4 Blue Team + 1 Mediator)** treating the system as High-Impact / National-Security-Grade software under an APT threat model, with **zero silent drops** across all severities (`Critical` through `Informational`).
+- **Assurance Profiles & Triggers:**
+  - `standard` (default — trigger with **`code red`** or `/code-red` for simple security issues): 3-agent loop (**Red Team → Blue Team → Mediator**), optimized for fast iteration and token efficiency.
+  - `defense-grade` (trigger with **`code red ultra`** or `code red --defense-grade` for important/mission-critical projects, or set `"assurance_level": "defense-grade"` in `.code-red/config.json`): **9-agent topology (4 Red Team + 4 Blue Team + 1 Mediator)** treating the system as High-Impact / National-Security-Grade software under an APT threat model, with **zero silent drops** across all severities (`Critical` through `Informational`).
 
 ---
 
