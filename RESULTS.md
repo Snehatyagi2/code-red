@@ -6,16 +6,16 @@ This document records live runs of the `code-red` three-agent security workflow 
 
 ## Summary Comparison
 
-| Metric | OWASP NodeGoat (`app/routes/`) | OWASP Juice Shop (`routes/`, v20.5.0) | `vulnerable-notes-app` (Synthetic) |
-| :--- | :--- | :--- | :--- |
-| **Rounds Used** | 1 / 3 | 2 / 3 | 1 |
-| **Vulnerabilities Found** | **10** (3 Critical, 5 High, 2 Medium) | **13** (6 Critical, 7 High) | **3 / 3** (SQLi, Path Traversal, Weak Hash) |
-| **Fixed / Bypassed** | **10 Fixed** / 0 Bypassed | **13 Fixed** / 0 Bypassed | **3 Fixed** / 0 Bypassed |
-| **Security Tests Added** | **10** (`routes-security.spec.js`) | **14** (`codeRedRound1.unit.test.ts`, `codeRedRound2.unit.test.ts`) | **3** (`patched/test_notes_service.py`) |
-| **Old Code Verification** | 0 passing, 10 failing (4m — `CR-006` triggered ReDoS) | Round 1 tests (7/7) verified failing on stashed original code | 3 / 6 failing (0.046s) |
-| **Patched Code Verification** | **10 passing (20ms)**, 0 JSHint warnings | `test:server`: **447 passed**, 5 skipped, 5 failed* (of 457) | **6 / 6 passing** (0.686s) |
+| Metric | OWASP NodeGoat (`app/routes/`) | OWASP Juice Shop (`routes/`, v20.5.0) | OWASP VAmPI (Full Repo, Python) | `vulnerable-notes-app` (Synthetic) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Rounds Used** | 1 / 3 | 2 / 3 | 3 / 3 | 1 |
+| **Vulnerabilities Found** | **10** (3 Critical, 5 High, 2 Medium) | **13** (6 Critical, 7 High) | **29** (6 Critical, 5 High, 12 Medium, 6 Low) | **3 / 3** (SQLi, Path Traversal, Weak Hash) |
+| **Fixed / Bypassed** | **10 Fixed** / 0 Bypassed | **13 Fixed** / 0 Bypassed | **23 Fixed** *(static)* / 4 Open / 2 Needs Verification | **3 Fixed** / 0 Bypassed |
+| **Security Tests Added** | **10** (`routes-security.spec.js`) | **14** (`codeRedRound1.unit.test.ts`, `codeRedRound2.unit.test.ts`) | `tests/test_security.py` + `run_pure_tests.py` (**6/6** pure tests) | **3** (`patched/test_notes_service.py`) |
+| **Old Code Verification** | 0 passing, 10 failing (4m — `CR-006` triggered ReDoS) | Round 1 tests (7/7) verified failing on stashed original code | Full Flask suite blocked on Python 3.13 (`SQLAlchemy==2.0.2`)* | 3 / 6 failing (0.046s) |
+| **Patched Code Verification** | **10 passing (20ms)**, 0 JSHint warnings | `test:server`: **447 passed**, 5 skipped, 5 failed* (of 457) | **6 / 6** pure tests (`0.078s`), static/OpenAPI checks PASS* | **6 / 6 passing** (0.686s) |
 
-*\*In OWASP Juice Shop, all 5 `test:server` failures are pre-existing tests (`b2bOrder.unit.test.ts`, `fileServer.unit.test.ts`) that explicitly assert intentional CTF challenge exploits.*
+*\*In OWASP Juice Shop, all 5 `test:server` failures are pre-existing tests (`b2bOrder.unit.test.ts`, `fileServer.unit.test.ts`) that explicitly assert intentional CTF challenge exploits. In OWASP VAmPI, `SQLAlchemy==2.0.2` fails to import on host Python 3.13.1 (`TypingOnly.__init_subclass__`), so `tests/test_security.py` requires Python 3.11 (matching `Dockerfile` & CI) for full runtime verification.*
 
 ---
 
@@ -71,7 +71,33 @@ This document records live runs of the `code-red` three-agent security workflow 
 
 ---
 
+## 3. OWASP VAmPI (Full Repo, Python / Flask) — 3 Rounds
+
+- **Execution Mode:** Branch `code-red/2026-12-20`, 3 / 3 rounds used (no commits or pushes, `master` untouched).
+- **Critical (6 / 6 Fixed statically):**
+  - `CR-001` (`User.get_user`): SQL Injection → ORM parameterized lookup, single DB call.
+  - `CR-002` (`config.py`): Hardcoded weak `SECRET_KEY` → env var or 32-byte CSPRNG fallback.
+  - `CR-003`: Unauthenticated `/users/v1/_debug` → env-gated + admin JWT; `password` omitted.
+  - `CR-004`: Unauthenticated `GET /createdb` → `POST`, auth/admin before env flag.
+  - `CR-005`: BOLA arbitrary password reset → owner check + `current_password` + `token_version` bump.
+  - `CR-006`: Mass assignment (`admin` flag) → `admin=False` hardcoded + `additionalProperties: false`.
+- **High (4 Fixed statically, 1 Open partial):**
+  - `CR-007` (Plaintext passwords & default accounts → Werkzeug salted hash, constant-time verify, CSPRNG defaults), `CR-008` (Books BOLA & `IntegrityError` → unconditional owner filter + `409`), `CR-010` (ReDoS & flawed email validation → linear-time `re.fullmatch`, `<=254`), `CR-011` (Broken JWT lifecycle & `x-bearerInfoFunc` → fail-closed `None`, `sub=user.id`, `ver`, `isascii()`, null guards).
+  - `CR-009` (Open partial): `debug=False` and `127.0.0.1` fixed; `Dockerfile` still runs `python app.py` instead of Gunicorn.
+- **Medium & Low (13 Fixed, 3 Open, 2 Needs Verification):**
+  - Fixed (`CR-012`–`CR-014`, `CR-016`–`CR-017`, `CR-020`–`CR-026`, `CR-028`): Bounded LRU rate limiter, pagination caps, 1 MiB body limit, uniform `401` + dummy hash, auth/owner scoping, CRLF-sanitized audit logging, `after_request` security headers, OpenAPI schema alignment, and `secrets.token_hex`.
+  - Open (`CR-019`, `CR-027`, `CR-029`) & Needs Verification (`CR-015`, `CR-018`): CI supply-chain hardening, cross-user `book_title` `409` oracle, rate-limiter NAT/lockout tradeoff, container `read_only` runtime test, and offline `pip-audit`.
+- **Secrets Flagged for Rotation (`file:line` in original `master` — values omitted):**
+  - `config.py:13` (Flask/JWT `SECRET_KEY`), `models/user_model.py:99-101` (default account passwords), `openapi_specs/openapi3.yml:193` (embedded example JWT string).
+- **Verification Proof:**
+  - Pure-Python security tests (`verify-pure.txt`): **6 / 6 passing** (`0.078s`).
+  - Static checks (`verify-2.txt`, `verify-ultra-final.txt`): `py_compile` (12 files), YAML parses, Connexion spec load (12 paths), 14/14 `operationId`s, Draft-7 JSON schemas, and `.code-red/scan.py` (`0` `[SECRET_LITERAL]` hits) all **PASS**.
+  - Live `unittest` (`tests/test_security.py`): **Blocked** on host Python `3.13.1` because `SQLAlchemy==2.0.2` fails on import (`TypingOnly.__init_subclass__`); needs Python `3.11` (matching `Dockerfile` & CI).
+
+---
+
 ## Honest Limitations
 
-- Both OWASP runs were scoped to route handlers (`app/routes/` in NodeGoat, `routes/` in Juice Shop) and verified via static review + local unit tests, not full live DAST or E2E browser exploitation.
-- All fixes remain on local `code-red/2026-12-15` branches in each benchmark repository for manual review.
+- NodeGoat and Juice Shop runs were scoped to route handlers (`app/routes/` in NodeGoat, `routes/` in Juice Shop) and verified via static review + local unit tests, not full live DAST or E2E browser exploitation.
+- The VAmPI run covered the full Python repository statically and passed 6/6 pure-Python unit tests, while `tests/test_security.py` requires Python 3.11 to import `SQLAlchemy==2.0.2`.
+- All fixes remain on local `code-red/<date>` branches in each benchmark repository for manual review.
