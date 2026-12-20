@@ -80,7 +80,7 @@ User: "code red" ──► Preconditions (target, stack, plan, branch code-red/<
 
 ## 5. Benchmark Results
 
-See **[RESULTS.md](RESULTS.md)** for full multi-platform benchmark results on **OWASP NodeGoat** (`10/10` fixed in 1 round), **OWASP Juice Shop** (`13/13` fixed in 2 rounds), and **OWASP VAmPI** (`23/29` fixed statically in 3 rounds).
+See **[RESULTS.md](RESULTS.md)** for full multi-platform benchmark results on **OWASP NodeGoat** (`10/10` fixed in 1 round), **OWASP Juice Shop** (`13/13` fixed in 2 rounds), **OWASP VAmPI** (`23/29` fixed statically in 3 rounds), and **OWASP WebGoat** (`10/10` patched in 1 round, `mvnw compile` passing on JDK 25).
 
 Measured on [examples/vulnerable-notes-app/](examples/vulnerable-notes-app/) (3 planted vulnerabilities: SQLi `CWE-89`, Path Traversal `CWE-22`, Weak Hash `CWE-327`):
 

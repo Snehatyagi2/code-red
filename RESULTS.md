@@ -1,21 +1,21 @@
 # `code-red` Multi-Platform Benchmark Results
 
-This document records live runs of the `code-red` three-agent security workflow (**Red Team → Mediator → Blue Team → Verification → Re-Attack**) against two intentionally vulnerable OWASP benchmark applications, plus the repository's built-in synthetic benchmark.
+This document records live runs of the `code-red` three-agent security workflow (**Red Team → Mediator → Blue Team → Verification → Re-Attack**) against four intentionally vulnerable OWASP benchmark applications, plus the repository's built-in synthetic benchmark.
 
 ---
 
 ## Summary Comparison
 
-| Metric | OWASP NodeGoat (`app/routes/`) | OWASP Juice Shop (`routes/`, v20.5.0) | OWASP VAmPI (Full Repo, Python) | `vulnerable-notes-app` (Synthetic) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Rounds Used** | 1 / 3 | 2 / 3 | 3 / 3 | 1 |
-| **Vulnerabilities Found** | **10** (3 Critical, 5 High, 2 Medium) | **13** (6 Critical, 7 High) | **29** (6 Critical, 5 High, 12 Medium, 6 Low) | **3 / 3** (SQLi, Path Traversal, Weak Hash) |
-| **Fixed / Bypassed** | **10 Fixed** / 0 Bypassed | **13 Fixed** / 0 Bypassed | **23 Fixed** *(static)* / 4 Open / 2 Needs Verification | **3 Fixed** / 0 Bypassed |
-| **Security Tests Added** | **10** (`routes-security.spec.js`) | **14** (`codeRedRound1.unit.test.ts`, `codeRedRound2.unit.test.ts`) | `tests/test_security.py` + `run_pure_tests.py` (**6/6** pure tests) | **3** (`patched/test_notes_service.py`) |
-| **Old Code Verification** | 0 passing, 10 failing (4m — `CR-006` triggered ReDoS) | Round 1 tests (7/7) verified failing on stashed original code | Full Flask suite blocked on Python 3.13 (`SQLAlchemy==2.0.2`)* | 3 / 6 failing (0.046s) |
-| **Patched Code Verification** | **10 passing (20ms)**, 0 JSHint warnings | `test:server`: **447 passed**, 5 skipped, 5 failed* (of 457) | **6 / 6** pure tests (`0.078s`), static/OpenAPI checks PASS* | **6 / 6 passing** (0.686s) |
+| Metric | OWASP NodeGoat (`app/routes/`) | OWASP Juice Shop (`routes/`, v20.5.0) | OWASP VAmPI (Full Repo, Python) | OWASP WebGoat (`lessons/sqlinjection/`, Java 25) | `vulnerable-notes-app` (Synthetic) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Rounds Used** | 1 / 3 | 2 / 3 | 3 / 3 | 1 / 3 | 1 |
+| **Vulnerabilities Found** | **10** (3 Critical, 5 High, 2 Medium) | **13** (6 Critical, 7 High) | **29** (6 Critical, 5 High, 12 Medium, 6 Low) | **10** (8 Critical, 1 High, 1 Medium) + 4 raw-SQL runners | **3 / 3** (SQLi, Path Traversal, Weak Hash) |
+| **Fixed / Bypassed** | **10 Fixed** / 0 Bypassed | **13 Fixed** / 0 Bypassed | **23 Fixed** *(static)* / 4 Open / 2 Needs Verification | **10 Patched** / 4 Open (out-of-scope) | **3 Fixed** / 0 Bypassed |
+| **Security Tests Added** | **10** (`routes-security.spec.js`) | **14** (`codeRedRound1.unit.test.ts`, `codeRedRound2.unit.test.ts`) | `tests/test_security.py` + `run_pure_tests.py` (**6/6** pure tests) | Static re-attack scan + Maven compile/test suite | **3** (`patched/test_notes_service.py`) |
+| **Old Code Verification** | 0 passing, 10 failing (4m — `CR-006` triggered ReDoS) | Round 1 tests (7/7) verified failing on stashed original code | Full Flask suite blocked on Python 3.13 (`SQLAlchemy==2.0.2`)* | Intentional SQLi challenge suite (`59` tests) | 3 / 6 failing (0.046s) |
+| **Patched Code Verification** | **10 passing (20ms)**, 0 JSHint warnings | `test:server`: **447 passed**, 5 skipped, 5 failed* (of 457) | **6 / 6** pure tests (`0.078s`), static/OpenAPI checks PASS* | `mvnw compile`: **BUILD SUCCESS** (22.2s); `sqlinjection` tests: **33 passed**, 1 skipped, 18 failed / 7 errored* | **6 / 6 passing** (0.686s) |
 
-*\*In OWASP Juice Shop, all 5 `test:server` failures are pre-existing tests (`b2bOrder.unit.test.ts`, `fileServer.unit.test.ts`) that explicitly assert intentional CTF challenge exploits. In OWASP VAmPI, `SQLAlchemy==2.0.2` fails to import on host Python 3.13.1 (`TypingOnly.__init_subclass__`), so `tests/test_security.py` requires Python 3.11 (matching `Dockerfile` & CI) for full runtime verification.*
+*\*In OWASP Juice Shop, all 5 `test:server` failures are pre-existing tests (`b2bOrder.unit.test.ts`, `fileServer.unit.test.ts`) that explicitly assert intentional CTF challenge exploits. In OWASP VAmPI, `SQLAlchemy==2.0.2` fails to import on host Python 3.13.1 (`TypingOnly.__init_subclass__`), so `tests/test_security.py` requires Python 3.11 (matching `Dockerfile` & CI) for full runtime verification. In OWASP WebGoat, the 18 failures and 6 `Invalid sort column` errors are intentional SQLi exploit tests that fail once `PreparedStatement` and `ORDER BY` allowlisting block the attacks (plus 1 Windows temp-dir cleanup error in `LessonTest.init`).*
 
 ---
 
@@ -96,8 +96,31 @@ This document records live runs of the `code-red` three-agent security workflow 
 
 ---
 
+## 4. OWASP WebGoat (`src/main/java/org/owasp/webgoat/lessons/sqlinjection/`, Java 25) — 1 Round
+
+- **Execution Mode:** Branch `code-red/2026-12-20`, 1 / 3 rounds used (Google Docs logging: disabled; auto-generated `.code-red/CODE_RED_RESULTS.md`).
+- **Critical (8 / 8 Patched):**
+  - `CR-001` (`SqlInjectionLesson5a.java`): String concatenation in `user_data` query → `PreparedStatement` + `setString(1, accountName)` + `CONCUR_READ_ONLY`.
+  - `CR-002` (`SqlInjectionLesson5b.java`): Partial parameterization (`userid` concatenated) → `Integer.parseInt` + `setInt(2, userId)`.
+  - `CR-003` (`SqlInjectionLesson8.java`): SQLi in `employees` & `access_log` + unescaped HTML → `PreparedStatement` + `HtmlUtils.htmlEscape`.
+  - `CR-004` (`SqlInjectionLesson9.java`): SQLi via `statement.execute()` → `PreparedStatement.executeQuery()` binding `name` and `auth_tan`.
+  - `CR-005` (`SqlInjectionLesson10.java`): SQLi in `access_log` `LIKE` query → `LIKE ?` with `setString(1, "%" + action + "%")`.
+  - `CR-006` (`SqlInjectionLesson6a.java`): SQLi in `user_data` lookup → `PreparedStatement` with `last_name = ?`.
+  - `CR-007` (`SqlInjectionChallenge.java`): SQLi in `sql_challenge_users` → `PreparedStatement` + try-with-resources.
+  - `CR-008` (`SqlInjectionAdvancedBlindArticle.java`): Blind SQLi in `articles` → `Integer.parseInt` + `PreparedStatement.setInt`.
+- **High & Medium (2 / 2 Patched):**
+  - `CR-009` (`mitigation/Servers.java`): Dynamic `ORDER BY` SQLi → strict column allowlist `Set.of("id", "hostname", "ip", "mac", "status", "description")`.
+  - `CR-010` (`SqlInjectionLesson6b.java`): Hardcoded `"dave"` fallback password & `printStackTrace()` → removed fallback, fail-closed `null`, try-with-resources.
+- **Open / Out of Scope (4):** `SqlInjectionLesson2.java`, `Lesson3`, `Lesson4`, `Lesson5` (interactive raw-SQL runner exercises).
+- **Verification Proof (JDK 25):**
+  - Static re-attack scan (`.code-red/verify-1.txt`): **PASS** for all 10 patched files.
+  - `.\mvnw.cmd -DskipTests compile`: **BUILD SUCCESS** (`22.216s`).
+  - `.\mvnw.cmd -Dtest="org.owasp.webgoat.lessons.sqlinjection.**" test`: `59` tests run — `33` passed, `1` skipped, `18` failed, `7` errored (the 18 failures + 6 `IllegalArgumentException: Invalid sort column` errors confirm the patched `PreparedStatement` and `ORDER BY` allowlist block the intentional SQLi exploit tests; `1` Windows temp-dir cleanup error in `LessonTest.init`).
+
+---
+
 ## Honest Limitations
 
-- NodeGoat and Juice Shop runs were scoped to route handlers (`app/routes/` in NodeGoat, `routes/` in Juice Shop) and verified via static review + local unit tests, not full live DAST or E2E browser exploitation.
+- NodeGoat, Juice Shop, and WebGoat runs were scoped to route/lesson handlers (`app/routes/` in NodeGoat, `routes/` in Juice Shop, `lessons/sqlinjection/` in WebGoat) and verified via static review + local build/unit tests, not full live DAST or E2E browser exploitation.
 - The VAmPI run covered the full Python repository statically and passed 6/6 pure-Python unit tests, while `tests/test_security.py` requires Python 3.11 to import `SQLAlchemy==2.0.2`.
 - All fixes remain on local `code-red/<date>` branches in each benchmark repository for manual review.
