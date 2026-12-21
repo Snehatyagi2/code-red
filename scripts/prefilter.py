@@ -13,12 +13,22 @@ import subprocess
 import sys
 from typing import Any
 
-SKIP_DIRS = {".git", ".code-red", "__pycache__", "node_modules", ".venv", "venv"}
+SKIP_DIRS = {".git", ".code-red", "__pycache__", "node_modules", ".venv", "venv", "out", ".next"}
+JS_TS_SUFFIXES = {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"}
+SCAN_SUFFIXES = {".py", ".json", ".yml", ".yaml", ".env"} | JS_TS_SUFFIXES
 SECRET_PATTERNS = [
     ("HARDCODED_AWS_KEY", re.compile(r"AKIA[0-9A-Z]{16}")),
     ("HARDCODED_GH_TOKEN", re.compile(r"ghp_[A-Za-z0-9]{36}")),
     ("HARDCODED_PRIVATE_KEY", re.compile(r"-----BEGIN (?:RSA|EC|OPENSSH) PRIVATE KEY-----")),
 ]
+JS_TS_PATTERNS = [
+    ("JS-EVAL-EXEC", "High", "CWE-95", re.compile(r"\b(?:eval|new\s+Function)\s*\("), "Dynamic JS code execution (eval / new Function)"),
+    ("JS-DANGEROUS-HTML", "High", "CWE-79", re.compile(r"\bdangerouslySetInnerHTML\b"), "Unescaped HTML injection sink (dangerouslySetInnerHTML)"),
+    ("JS-CLIPBOARD-READ", "Low", "CWE-250", re.compile(r"""["']clipboard-read["']"""), "Over-privileged clipboard-read permission request"),
+]
+CI_MUTABLE_ACTION_RE = re.compile(
+    r"uses:\s*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@(?!([0-9a-fA-F]{40})\b)[A-Za-z0-9_.-]+"
+)
 
 
 class _PythonAstScanner(ast.NodeVisitor):
@@ -112,6 +122,74 @@ class _PythonAstScanner(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+def _scan_js_ts(rel: str, text: str) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    for idx, line in enumerate(text.splitlines(), start=1):
+        for rule_id, severity, cwe, pattern, detail in JS_TS_PATTERNS:
+            if pattern.search(line):
+                findings.append(
+                    {"rule_id": rule_id, "severity": severity, "cwe": cwe, "file": rel, "line": idx, "detail": detail}
+                )
+    return findings
+
+
+def _scan_web_config(rel: str, name: str, text: str) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    if name == "vercel.json":
+        for idx, line in enumerate(text.splitlines(), start=1):
+            if "'unsafe-inline'" in line or "'unsafe-eval'" in line:
+                findings.append(
+                    {
+                        "rule_id": "CFG-CSP-UNSAFE",
+                        "severity": "Medium",
+                        "cwe": "CWE-693",
+                        "file": rel,
+                        "line": idx,
+                        "detail": "CSP allows 'unsafe-inline' or 'unsafe-eval' in vercel.json",
+                    }
+                )
+    elif name.startswith("next.config.") and not re.search(r"poweredByHeader\s*:\s*false", text):
+        findings.append(
+            {
+                "rule_id": "CFG-NEXT-POWERED-BY",
+                "severity": "Low",
+                "cwe": "CWE-200",
+                "file": rel,
+                "line": 1,
+                "detail": "next.config does not disable X-Powered-By (poweredByHeader: false)",
+            }
+        )
+    return findings
+
+
+def _scan_ci_workflow(rel: str, text: str) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    for idx, line in enumerate(text.splitlines(), start=1):
+        if re.search(r"\bpull_request_target\b", line):
+            findings.append(
+                {
+                    "rule_id": "CI-PULL-REQUEST-TARGET",
+                    "severity": "High",
+                    "cwe": "CWE-829",
+                    "file": rel,
+                    "line": idx,
+                    "detail": "Workflow uses pull_request_target trigger",
+                }
+            )
+        if CI_MUTABLE_ACTION_RE.search(line):
+            findings.append(
+                {
+                    "rule_id": "CI-MUTABLE-ACTION-TAG",
+                    "severity": "Low",
+                    "cwe": "CWE-1104",
+                    "file": rel,
+                    "line": idx,
+                    "detail": "GitHub Action uses mutable tag instead of pinned 40-char commit SHA",
+                }
+            )
+    return findings
+
+
 def scan_file(path: pathlib.Path, root: pathlib.Path) -> list[dict[str, Any]]:
     rel = path.relative_to(root).as_posix()
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -140,6 +218,14 @@ def scan_file(path: pathlib.Path, root: pathlib.Path) -> list[dict[str, Any]]:
             findings.extend(visitor.findings)
         except SyntaxError:
             pass
+    elif path.suffix in JS_TS_SUFFIXES:
+        findings.extend(_scan_js_ts(rel, text))
+
+    if path.name == "vercel.json" or path.name.startswith("next.config."):
+        findings.extend(_scan_web_config(rel, path.name, text))
+
+    if rel.startswith(".github/workflows/") and path.suffix in {".yml", ".yaml"}:
+        findings.extend(_scan_ci_workflow(rel, text))
 
     return findings
 
@@ -162,7 +248,7 @@ def run_prefilter(target_dir: pathlib.Path, cache_file: pathlib.Path | None = No
             continue
         if any(part in SKIP_DIRS for part in path.parts):
             continue
-        if path.suffix not in {".py", ".js", ".ts", ".json", ".yml", ".yaml", ".env"}:
+        if path.suffix not in SCAN_SUFFIXES:
             continue
 
         rel = path.relative_to(target_dir).as_posix()

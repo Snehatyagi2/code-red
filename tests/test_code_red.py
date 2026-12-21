@@ -111,6 +111,47 @@ class TestPrefilter(unittest.TestCase):
         rule_ids = {f["rule_id"] for f in vuln_findings}
         self.assertEqual(rule_ids, {"AST-SQLI", "AST-PATH-JOIN", "AST-WEAK-HASH"})
 
+    def test_prefilter_detects_js_ts_config_and_ci_patterns(self):
+        import sys
+
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import prefilter  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "src").mkdir()
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / "src" / "Page.tsx").write_text(
+                '<div dangerouslySetInnerHTML={{ __html: userBio }} />\n', encoding="utf-8"
+            )
+            (root / "demo.mjs").write_text(
+                'const perm = "clipboard-read";\neval("1+1");\n', encoding="utf-8"
+            )
+            (root / "vercel.json").write_text(
+                '{"headers":[{"value":"script-src \'self\' \'unsafe-inline\'"}]}\n', encoding="utf-8"
+            )
+            (root / "next.config.ts").write_text(
+                'export default { output: "export" };\n', encoding="utf-8"
+            )
+            (root / ".github" / "workflows" / "ci.yml").write_text(
+                "on: pull_request_target\nsteps:\n  - uses: actions/checkout@v4\n", encoding="utf-8"
+            )
+
+            res = prefilter.run_prefilter(root)
+            rule_ids = {f["rule_id"] for f in res["findings"]}
+            self.assertEqual(
+                rule_ids,
+                {
+                    "JS-DANGEROUS-HTML",
+                    "JS-CLIPBOARD-READ",
+                    "JS-EVAL-EXEC",
+                    "CFG-CSP-UNSAFE",
+                    "CFG-NEXT-POWERED-BY",
+                    "CI-PULL-REQUEST-TARGET",
+                    "CI-MUTABLE-ACTION-TAG",
+                },
+            )
+
     def test_other_skills_have_frontmatter(self):
         for name in ["red-team-auditor", "security-fixer", "security-pipeline"]:
             text = (REPO_ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
